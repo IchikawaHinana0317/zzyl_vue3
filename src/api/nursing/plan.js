@@ -42,3 +42,19 @@ export function delPlan(id) {
     method: 'delete'
   })
 }
+
+// 查询未绑定护理计划
+export function getAvailableNursingPlans() {
+  return request({
+    url: '/nursing/plan/available',
+    method: 'get'
+  })
+}
+
+// 查询未绑定护理计划以及当前等级绑定的计划
+export function getAvailableNursingPlansByLevelId(levelId) {
+  return request({
+    url: '/nursing/plan/available/' + levelId,
+    method: 'get'
+  })
+}

@@ -1,6 +1,7 @@
 <template>
   <div class="app-container">
     <el-form :model="queryParams" ref="queryRef" :inline="true" v-show="showSearch" label-width="68px">
+      <!--姓名输入栏 -->
       <el-form-item label="名称" prop="name">
         <el-input
           v-model="queryParams.name"
@@ -9,6 +10,23 @@
           @keyup.enter="handleQuery"
         />
       </el-form-item>
+
+      <!--状态选择栏-->
+      <el-form-item label="状态" prop="status">
+         <el-select
+            v-model="queryParams.status"
+            clearable
+            placeholder="请选择"
+            style="width: 240px"
+          >
+          <el-option 
+          v-for="item in nursing_project_status" 
+          :key="item.value" 
+          :label="item.label" 
+          :value="item.value" />
+          </el-select>
+      </el-form-item>
+
       <el-form-item>
         <el-button type="primary" icon="Search" @click="handleQuery">搜索</el-button>
         <el-button icon="Refresh" @click="resetQuery">重置</el-button>
@@ -25,41 +43,11 @@
           v-hasPermi="['nursing:project:add']"
         >新增</el-button>
       </el-col>
-      <el-col :span="1.5">
-        <el-button
-          type="success"
-          plain
-          icon="Edit"
-          :disabled="single"
-          @click="handleUpdate"
-          v-hasPermi="['nursing:project:edit']"
-        >修改</el-button>
-      </el-col>
-      <el-col :span="1.5">
-        <el-button
-          type="danger"
-          plain
-          icon="Delete"
-          :disabled="multiple"
-          @click="handleDelete"
-          v-hasPermi="['nursing:project:remove']"
-        >删除</el-button>
-      </el-col>
-      <el-col :span="1.5">
-        <el-button
-          type="warning"
-          plain
-          icon="Download"
-          @click="handleExport"
-          v-hasPermi="['nursing:project:export']"
-        >导出</el-button>
-      </el-col>
-      <right-toolbar v-model:showSearch="showSearch" @queryTable="getList"></right-toolbar>
+
     </el-row>
 
     <el-table v-loading="loading" :data="projectList" @selection-change="handleSelectionChange">
-      <el-table-column type="selection" width="55" align="center" />
-      <el-table-column label="编号" align="center" prop="id" />
+      <el-table-column type="index" width="50" />
       <el-table-column label="名称" align="center" prop="name" />
       <el-table-column label="排序号" align="center" prop="orderNo" />
       <el-table-column label="单位" align="center" prop="unit" />
@@ -70,17 +58,27 @@
         </template>
       </el-table-column>
       <el-table-column label="护理要求" align="center" prop="nursingRequirement" />
-      <el-table-column label="状态" align="center" prop="status" />
-      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+
+      <el-table-column label="状态" align="center" prop="status" >
         <template #default="scope">
-          <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d}') }}</span>
+          <el-tag :type="scope.row.status===1?'success':'danger'">{{scope.row.status===1?"启用":"禁用"}}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
+
+      <el-table-column label="创建时间" align="center" prop="createTime" width="180">
+        <template #default="scope">
+          <span>{{ parseTime(scope.row.createTime, '{y}-{m}-{d} {h}:{i}:{s}') }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="操作" align="center" class-name="small-padding fixed-width"  fixed="right" width="200">
+        
         <template #default="scope">
           <el-button link type="primary" icon="Edit" @click="handleUpdate(scope.row)" v-hasPermi="['nursing:project:edit']">修改</el-button>
           <el-button link type="primary" icon="Delete" @click="handleDelete(scope.row)" v-hasPermi="['nursing:project:remove']">删除</el-button>
+          <!--新增 启用/禁用按钮-->
+          <el-button link type="primary" :icon="scope.row.status===0?'Unlock':'Lock'" @click="changeStatus(scope.row)" >{{scope.row.status===0?'启用':'禁用'}}</el-button>
         </template>
+       
       </el-table-column>
     </el-table>
     
@@ -93,34 +91,54 @@
     />
 
     <!-- 添加或修改护理项目对话框 -->
-    <el-dialog :title="title" v-model="open" width="500px" append-to-body>
-      <el-form ref="projectRef" :model="form" :rules="rules" label-width="80px">
-        <el-form-item label="名称" prop="name">
-          <el-input v-model="form.name" placeholder="请输入名称" />
-        </el-form-item>
-        <el-form-item label="排序号" prop="orderNo">
-          <el-input v-model="form.orderNo" placeholder="请输入排序号" />
-        </el-form-item>
-        <el-form-item label="单位" prop="unit">
-          <el-input v-model="form.unit" placeholder="请输入单位" />
-        </el-form-item>
-        <el-form-item label="价格" prop="price">
-          <el-input v-model="form.price" placeholder="请输入价格" />
-        </el-form-item>
-        <el-form-item label="图片" prop="image">
-          <image-upload v-model="form.image"/>
-        </el-form-item>
-        <el-form-item label="护理要求" prop="nursingRequirement">
-          <el-input v-model="form.nursingRequirement" placeholder="请输入护理要求" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <div class="dialog-footer">
-          <el-button type="primary" @click="submitForm">确 定</el-button>
-          <el-button @click="cancel">取 消</el-button>
-        </div>
-      </template>
-    </el-dialog>
+<el-dialog :title="title" v-model="open" width="500px" append-to-body>
+  <el-form ref="projectRef" :model="form" :rules="rules" label-width="80px">
+    <el-form-item label="名称" prop="name">
+      <el-input v-model="form.name" placeholder="请输入名称" />
+    </el-form-item>
+
+    <el-form-item label="排序号" prop="orderNo">
+      <el-input-number v-model="form.orderNo" 
+      placeholder="请输入" 
+      :min="1" 
+      :max="20" />
+    </el-form-item>
+    <el-form-item label="单位" prop="unit">
+      <el-input v-model="form.unit" placeholder="请输入单位" />
+    </el-form-item>
+    <el-form-item label="价格" prop="price">
+      <el-input-number v-model="form.price" 
+      placeholder="请输入" 
+      :min="5" 
+      :max="100" 
+      :step="5" />
+    </el-form-item>
+
+    <el-form-item label="状态" prop="status">
+      <el-radio-group v-model="form.status">
+        <el-radio v-for="dict in nursing_project_status" 
+        :key="dict.value" 
+        :label="dict.value"
+        :value="item.value"></el-radio>
+      </el-radio-group>
+    </el-form-item>
+
+    <el-form-item label="图片" prop="image">
+      <image-upload v-model="form.image" />
+    </el-form-item>
+    <el-form-item label="护理要求" prop="nursingRequirement">
+      <el-input v-model="form.nursingRequirement" placeholder="请输入护理要求" type="textarea"/>
+    </el-form-item>
+  </el-form>
+  <template #footer>
+    <div class="dialog-footer">
+      <el-button type="primary" @click="submitForm">确 定</el-button>
+      <el-button @click="cancel">取 消</el-button>
+    </div>
+  </template>
+</el-dialog>
+
+
   </div>
 </template>
 
@@ -162,6 +180,10 @@ const data = reactive({
     ],
   }
 })
+
+
+//引用数据字典
+const { nursing_project_status } = proxy.useDict("nursing_project_status");
 
 const { queryParams, form, rules } = toRefs(data)
 
@@ -213,12 +235,7 @@ function resetQuery() {
   handleQuery()
 }
 
-// 多选框选中数据
-function handleSelectionChange(selection) {
-  ids.value = selection.map(item => item.id)
-  single.value = selection.length != 1
-  multiple.value = !selection.length
-}
+
 
 /** 新增按钮操作 */
 function handleAdd() {
@@ -229,13 +246,14 @@ function handleAdd() {
 
 /** 修改按钮操作 */
 function handleUpdate(row) {
-  reset()
+  reset();
   const _id = row.id || ids.value
   getProject(_id).then(response => {
-    form.value = response.data
-    open.value = true
-    title.value = "修改护理项目"
-  })
+    form.value = response.data;
+    form.value.status = String(form.value.status)
+    open.value = true;
+    title.value = "修改护理项目";
+  });
 }
 
 /** 提交按钮 */
@@ -270,12 +288,25 @@ function handleDelete(row) {
   }).catch(() => {})
 }
 
-/** 导出按钮操作 */
-function handleExport() {
-  proxy.download('nursing/project/export', {
-    ...queryParams.value
-  }, `project_${new Date().getTime()}.xlsx`)
+
+/**手动修改状态：本质也是修改操作 */
+function changeStatus(row) {
+  //msg定义修改时提示文字
+ const msg=row.status===0?'启用':'禁用'
+ //params是用来定义修改时传递的对象，里面必须包括id
+ const params=
+ {
+    id:row.id,
+    status:row.status===0?1:0
+ }
+  proxy.$modal.confirm(`是否确认${msg}这条护理项目?`).then(function() {
+    return updateProject(params)
+  }).then(() => {
+    getList()
+    proxy.$modal.msgSuccess(`${msg}成功！`)
+  }).catch(() => {})
 }
+
 
 getList()
 </script>
