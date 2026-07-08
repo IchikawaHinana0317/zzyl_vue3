@@ -131,7 +131,6 @@
 import { listPlan, getPlan, delPlan, addPlan, updatePlan } from "@/api/nursing/plan"
 import { getAllProjects } from '@/api/nursing/project';
 
-
 const { proxy } = getCurrentInstance()
 const { nursing_plan_status } = proxy.useDict('nursing_plan_status');
 

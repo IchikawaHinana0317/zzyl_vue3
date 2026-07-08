@@ -90,7 +90,6 @@
 
 <script setup name="Level">
 import { listLevel, getLevel, delLevel, addLevel, updateLevel } from "@/api/nursing/level";
-
 import { getAvailableNursingPlans, getAvailableNursingPlansByLevelId } from "@/api/nursing/plan";
 
 const { proxy } = getCurrentInstance();
@@ -196,6 +195,7 @@ function handleAdd() {
   title.value = "添加护理等级";
 }
 
+/** 修改按钮操作 */
 function handleUpdate(row) {
   reset();
   const _id = row.id || ids.value;
@@ -236,7 +236,7 @@ function submitForm() {
 /** 删除按钮操作 */
 function handleDelete(row) {
   const _ids = row.id || ids.value;
-  proxy.$modal.confirm('是否确认删除护理等级编号为"' + _ids + '"的数据项？').then(function () {
+  proxy.$modal.confirm('是否确认删除这条护理等级？').then(function () {
     return delLevel(_ids);
   }).then(() => {
     getList();
@@ -271,6 +271,7 @@ function handleExport() {
 }
 
 const nursingPlanList = ref([]);
+
 // 新增时：只查未绑定护理计划
 const getAvailableNursingPlanList = () => {
   getAvailableNursingPlans().then(response => {
