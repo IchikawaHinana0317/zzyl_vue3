@@ -1,22 +1,27 @@
 <template>
   <div class="min-h content-layout">
     <div class="bg-wt">
-    <!-- 楼层tab导航 -->
-    <SwitchBar
-      ref="tabBar"
-      :data="tabData"
-      :route-type="routeType"
-      @change-id="getFloorId"
-    ></SwitchBar>
-    <!-- end -->
-    <!-- 房型列表 -->
-    <HouseList
-      :key="floorId"
-      :floorId="floorId"
-      :base-data="roomVoList"
-      :floor-data="tabData"
-      :route-type="routeType"
-    ></HouseList>
+    <template v-if="tabData.length > 0">
+  <SwitchBar
+    ref="tabBar"
+    :data="tabData"
+    :route-type="routeType"
+    @change-id="getFloorId"
+  />
+
+  <HouseList
+    :key="floorId"
+    :floorId="floorId"
+    :base-data="roomVoList"
+    :floor-data="tabData"
+    :route-type="routeType"
+  />
+</template>
+
+<el-empty
+  v-else
+  description="暂无绑定房间或床位的智能设备"
+/>
     <!-- end -->
   </div>
   </div>
@@ -57,34 +62,67 @@ onMounted(() => {
 })
 // ------定义方法------
 // 获取楼层数据
+// 获取楼层数据
 const getAllFloorList = async () => {
   const res = await listAllDeviceFloor()
-  allData.value = res.data
-  if (res.code === 200) {
-    tabData.value = res.data
-    // 首次进来需要拿楼层第一条数据的id来获取当前数据
-    if (floorId.value === '' && tabData.value.length) {
-      floorId.value = tabData.value[0].id
-      userStore.floorId = tabData.value[0].id
-    }
-    getList()
+
+  if (res.code !== 200) {
+    return
   }
+
+  tabData.value = res.data || []
+  allData.value = tabData.value
+
+  // 空楼层保护：没有绑定固定设备的楼层
+  if (tabData.value.length === 0) {
+    floorId.value = ''
+    userStore.floorId = ''
+    roomVoList.value = []
+    return
+  }
+
+  // 当前没有楼层ID，或者原楼层已经不在最新楼层列表中
+  const floorStillExists = tabData.value.some(
+    item => String(item.id) === String(floorId.value)
+  )
+
+  if (!floorStillExists) {
+    floorId.value = tabData.value[0].id
+  }
+
+  userStore.floorId = floorId.value
+  await getList()
 }
 // 根据不同的楼层id楼层信息
+// 根据楼层ID查询房间、床位和设备信息
 const getList = async () => {
+  // 没有楼层ID时，绝不能发送请求
+  if (
+    floorId.value === '' ||
+    floorId.value === null ||
+    floorId.value === undefined
+  ) {
+    roomVoList.value = []
+    return
+  }
+
   const res = await getRoomBedDeviceList(floorId.value)
+
   if (res.code === 200) {
-    roomVoList.value = res.data
+    roomVoList.value = res.data || []
   }
 }
 // 获取楼层id
-const getFloorId = (id, i) => {
-  // 点击异常楼层后消除对应的红点异常
-
-  userStore.floorId = floorId.value
-  floorIndex.value = i
+// 获取楼层ID
+const getFloorId = async (id, i) => {
+  if (id === '' || id === null || id === undefined) {
+    return
+  }
   floorId.value = id
-  getList()
+  userStore.floorId = id
+  floorIndex.value = i
+
+  await getList()
 }
 </script>
 <style lang="less" src="./../floor/index.scss"></style>
